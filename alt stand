@@ -1,0 +1,216 @@
+﻿--[[ 
+    JOJO STAND AI (ALT) - V39 (FRONT DANCER)
+    - Dança (F): O Stand teleporta para a FRENTE do mestre (igual Heavy).
+    - Animação: Toca em loop até ser interrompida.
+    - Física: Fling continua ativo (Dança Mortal).
+--]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextChatService = game:GetService("TextChatService")
+local LocalPlayer = Players.LocalPlayer
+local Workspace = game:GetService("Workspace")
+
+-- ==================================================
+-- [SEU NOME AQUI]
+local MAIN_NAME = "cr4cknacozinha" 
+-- ==================================================
+
+-- [[ SEUS IDS ]] --
+local ID_IDLE    = "78755795767408"
+local ID_HEAVY   = "126475463257664"
+local ID_BARRAGE = "90092259905349"
+local ID_DANCE   = "82910305160190"
+
+local FILE_NAME = "jojo_stand_comm.txt"
+local STAND_OFFSET = CFrame.new(2, 3, 2) 
+local ATTACK_RANGE = 10 
+local currentMode = "IDLE" 
+local lastCommandTick = 0
+
+local TargetCFrame = nil 
+local FlingActive = false 
+local LockedTarget = nil
+
+local Tracks = {Idle = nil, Barrage = nil, Heavy = nil, Dance = nil}
+
+-- [[ BYPASS ]] --
+task.spawn(function()
+    while true do
+        RunService.Heartbeat:Wait()
+        pcall(function()
+            settings().Physics.AllowSleep = false
+            sethiddenproperty(LocalPlayer, "SimulationRadius", 1000)
+            sethiddenproperty(LocalPlayer, "MaxSimulationRadius", 1000)
+        end)
+    end
+end)
+
+local function Chat(msg)
+    task.spawn(function() pcall(function() ReplicatedStorage.DefaultChatSystemChatEvents.SayMessageRequest:FireServer(msg, "All") end) end)
+    task.spawn(function() pcall(function() TextChatService.TextChannels.RBXGeneral:SendAsync(msg) end) end)
+end
+
+-- [[ CARREGADOR ROBUSTO (GET OBJECTS) ]] --
+local function ClearCache() for i, t in pairs(Tracks) do if t then pcall(function() t:Stop() t:Destroy() end) end Tracks[i] = nil end end
+
+local function anim2track(asset_id)
+    local id_str = tostring(asset_id); if not id_str:find("rbxassetid://") then id_str = "rbxassetid://" .. id_str end
+    local s, o = pcall(function() return game:GetObjects(id_str) end)
+    if s and o then for _, obj in pairs(o) do if obj:IsA("Animation") then return obj.AnimationId end local sub = obj:FindFirstChildWhichIsA("Animation", true) if sub then return sub.AnimationId end end end return id_str
+end
+
+local function LoadAnim(h, r, p)
+    local f = anim2track(r); local a = h:FindFirstChild("Animator") or Instance.new("Animator", h)
+    local s, t = pcall(function() local an = Instance.new("Animation"); an.AnimationId = f; return a:LoadAnimation(an) end)
+    if s and t then t.Priority = p; return t end return nil
+end
+
+local function SetupStand()
+    local char = LocalPlayer.Character; if not char then return end; local hum = char:WaitForChild("Humanoid", 5)
+    if not hum then return end
+    
+    if not Tracks.Idle or Tracks.Idle.Parent ~= hum:FindFirstChild("Animator") then
+        ClearCache(); 
+        Tracks.Idle = LoadAnim(hum, ID_IDLE, Enum.AnimationPriority.Idle); 
+        Tracks.Barrage = LoadAnim(hum, ID_BARRAGE, Enum.AnimationPriority.Action); 
+        Tracks.Heavy = LoadAnim(hum, ID_HEAVY, Enum.AnimationPriority.Action)
+        Tracks.Dance = LoadAnim(hum, ID_DANCE, Enum.AnimationPriority.Action)
+    end
+    
+    for _, p in pairs(char:GetDescendants()) do if p:IsA("BasePart") then p.Transparency = 0.5; p.CanCollide = false; p.Massless = true end end
+    
+    if Tracks.Idle then Tracks.Idle.Looped = true; Tracks.Idle:Play() end
+    FlingActive = true
+end
+
+local function StopStand()
+    FlingActive = false; currentMode = "IDLE"; LockedTarget = nil
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        LocalPlayer.Character.HumanoidRootPart.Velocity = Vector3.zero
+        LocalPlayer.Character.HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
+    end
+    for _, t in pairs(Tracks) do if t then t:Stop(0.1) end end
+end
+
+local function GetNearestTarget(mRoot)
+    local t = nil; local d = ATTACK_RANGE
+    for _, p in pairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and p.Name ~= MAIN_NAME and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+            local dist = (p.Character.HumanoidRootPart.Position - mRoot.Position).Magnitude
+            if dist < d then d = dist; t = p.Character.HumanoidRootPart end
+        end
+    end return t
+end
+
+-- [[ PHYSICS DO STAND ]] --
+RunService.Heartbeat:Connect(function()
+    if not FlingActive then return end
+    local c = LocalPlayer.Character; if not c then return end
+    local r = c:FindFirstChild("HumanoidRootPart"); local h = c:FindFirstChild("Humanoid")
+    if r and h then
+        h.PlatformStand = true
+        r.AssemblyLinearVelocity = Vector3.new(0, 25000, 0)
+        r.AssemblyAngularVelocity = Vector3.new(0, 25000, 0)
+        if r.Position.Y < -50 then 
+            local m = Players:FindFirstChild(MAIN_NAME)
+            if m and m.Character and m.Character:FindFirstChild("HumanoidRootPart") then r.CFrame = m.Character.HumanoidRootPart.CFrame * STAND_OFFSET; r.Velocity = Vector3.zero end
+        end
+    end
+end)
+
+RunService.RenderStepped:Connect(function() 
+    if not FlingActive then return end
+    local c = LocalPlayer.Character; local r = c and c:FindFirstChild("HumanoidRootPart")
+    if r then 
+        r.AssemblyLinearVelocity = Vector3.zero; r.AssemblyAngularVelocity = Vector3.zero; r.Velocity = Vector3.zero
+        if TargetCFrame then r.CFrame = TargetCFrame end
+    end
+end)
+
+RunService.Stepped:Connect(function() 
+    if not FlingActive then return end
+    local c = LocalPlayer.Character; if not c then return end
+    for _, p in pairs(c:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = false end end
+end)
+
+-- [[ LOOP TARGET ]] --
+task.spawn(function()
+    while task.wait() do 
+        if not FlingActive then RunService.Heartbeat:Wait(); continue end
+        local main = Players:FindFirstChild(MAIN_NAME)
+        if main and main.Character and main.Character:FindFirstChild("HumanoidRootPart") then
+            local mRoot = main.Character.HumanoidRootPart
+            
+            if currentMode == "IDLE" then 
+                -- Modo Normal: Nas costas
+                TargetCFrame = mRoot.CFrame * STAND_OFFSET
+                
+            elseif currentMode == "DANCE" then
+                -- Modo Dança: NA FRENTE (Igual Heavy quando sem alvo)
+                TargetCFrame = mRoot.CFrame * CFrame.new(0, 0, -5)
+                
+            elseif currentMode == "BARRAGE" then 
+                local t = GetNearestTarget(mRoot)
+                TargetCFrame = t and t.CFrame or mRoot.CFrame * CFrame.new(0,0,-5)
+                
+            elseif currentMode == "HEAVY" then 
+                TargetCFrame = (LockedTarget and LockedTarget.Parent) and LockedTarget.CFrame or mRoot.CFrame * CFrame.new(0,0,-5)
+            end
+        end
+    end
+end)
+
+-- [[ COMANDOS ]] --
+task.spawn(function()
+    while task.wait(0.05) do
+        if isfile(FILE_NAME) then
+            local content = readfile(FILE_NAME)
+            local split = string.split(content, " ")
+            local cmd = split[1]
+            local cmdTick = tonumber(split[2]) or 0
+            
+            if cmdTick > lastCommandTick then
+                lastCommandTick = cmdTick
+                local main = Players:FindFirstChild(MAIN_NAME)
+                
+                if main and main.Character then
+                    
+                    if cmd == "SUMMON" then SetupStand(); currentMode = "IDLE"
+                    elseif cmd == "STOP" then StopStand()
+                    
+                    elseif cmd == "BARRAGE" and FlingActive then
+                        currentMode = "BARRAGE"; Chat("ORA ORA ORA ORA ORA!")
+                        if Tracks.Dance then Tracks.Dance:Stop(0.1) end
+                        if Tracks.Barrage then Tracks.Barrage:Play(0.1, 1, 1.5) end
+                        task.wait(3)
+                        if Tracks.Barrage then Tracks.Barrage:Stop(0.1) end
+                        if Tracks.Idle then Tracks.Idle:Play(0.1) end
+                        currentMode = "IDLE"
+                    
+                    elseif cmd == "HEAVY" and FlingActive then
+                        LockedTarget = GetNearestTarget(main.Character.HumanoidRootPart); currentMode = "HEAVY"; Chat("SMASH!")
+                        if Tracks.Dance then Tracks.Dance:Stop(0.1) end
+                        if Tracks.Heavy then Tracks.Heavy:Play(0.1, 1, 1) end
+                        task.wait(1.5)
+                        if Tracks.Heavy then Tracks.Heavy:Stop(0.1) end
+                        if Tracks.Idle then Tracks.Idle:Play(0.1) end
+                        currentMode = "IDLE"; LockedTarget = nil
+                        
+                    -- [[ DANCE NA FRENTE ]] --
+                    elseif cmd == "DANCE" and FlingActive then
+                        currentMode = "DANCE"
+                        if Tracks.Idle then Tracks.Idle:Stop(0.1) end
+                        if Tracks.Dance then 
+                            Tracks.Dance.Looped = true
+                            Tracks.Dance:Play(0.1) 
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
+
+LocalPlayer.CharacterAdded:Connect(function() task.wait(1); if FlingActive then SetupStand() end end)
