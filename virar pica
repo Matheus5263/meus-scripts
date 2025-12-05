@@ -1,0 +1,389 @@
+﻿--[[ 
+    SCRIPT UNIVERSAL V17.0 (ORIGINAL INVIS FIX)
+    - Base: V17.0 (Seu script).
+    - Invisível: Restaurado para a versão V16.9 (Simples).
+    - Fix: Altura da plataforma corrigida para não morrer de queda.
+    - Fix: 'stopAll' não deleta mais a plataforma se estiver invisível.
+--]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local TweenService = game:GetService("TweenService")
+
+-- ARQUIVO DE COMUNICAÇÃO
+local FILE_NAME = "virilha_control_v16.txt" 
+if not isfile(FILE_NAME) then writefile(FILE_NAME, "") end
+
+-- ==================================================================
+-- GERENCIADOR DE CONEXÕES
+-- ==================================================================
+local ActiveConnections = {}
+
+local function AddConnection(name, conn)
+    if ActiveConnections[name] then
+        ActiveConnections[name]:Disconnect()
+    end
+    ActiveConnections[name] = conn
+end
+
+local function ClearConnection(name)
+    if ActiveConnections[name] then
+        ActiveConnections[name]:Disconnect()
+        ActiveConnections[name] = nil
+    end
+end
+
+local function ClearAllConnections()
+    for name, conn in pairs(ActiveConnections) do
+        if conn then conn:Disconnect() end
+    end
+    table.clear(ActiveConnections)
+end
+
+local function AddHoverEffect(btn, normalColor)
+    btn.MouseEnter:Connect(function() TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundColor3 = normalColor:Lerp(Color3.new(1,1,1), 0.2)}):Play() end)
+    btn.MouseLeave:Connect(function() TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundColor3 = normalColor}):Play() end)
+end
+
+-- ==================================================================
+-- MODO MAIN (CONTROLADOR)
+-- ==================================================================
+local function StartMainMode()
+    local function SendCommand(cmd)
+        pcall(function() writefile(FILE_NAME, cmd .. " " .. tostring(tick())) end)
+    end
+
+    local inputConn = UserInputService.InputBegan:Connect(function(input, gpe)
+        if gpe then return end 
+        if input.KeyCode == Enum.KeyCode.Z then SendCommand(".f") 
+        elseif input.KeyCode == Enum.KeyCode.X then SendCommand(".s") 
+        elseif input.KeyCode == Enum.KeyCode.R then SendCommand(".r") 
+        elseif input.KeyCode == Enum.KeyCode.E then SendCommand(".e") 
+        elseif input.KeyCode == Enum.KeyCode.C then SendCommand(".i") 
+        end
+    end)
+    
+    -- GUI MAIN
+    local screen = Instance.new("ScreenGui"); screen.Name = "MainControlHubV17_Final"; screen.ResetOnSpawn = false; screen.Parent = LocalPlayer:WaitForChild("PlayerGui")
+    local openBtn = Instance.new("TextButton"); openBtn.Size = UDim2.new(0, 40, 0, 40); openBtn.Position = UDim2.new(0, 10, 0.5, -20); openBtn.BackgroundColor3 = Color3.fromRGB(46, 204, 113); openBtn.Text = "M";
+    openBtn.Visible = false; openBtn.Parent = screen; Instance.new("UICorner", openBtn).CornerRadius = UDim.new(0, 8)
+    
+    local frame = Instance.new("Frame"); frame.Size = UDim2.new(0, 200, 0, 420); frame.Position = UDim2.new(0, 20, 0.3, 0); frame.BackgroundColor3 = Color3.fromRGB(35, 35, 40); frame.Active = true;
+    frame.Draggable = true; frame.Parent = screen; Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 12); Instance.new("UIStroke", frame).Color = Color3.fromRGB(60, 60, 65)
+    
+    local title = Instance.new("TextLabel"); title.Size = UDim2.new(1, -70, 0, 40); title.Position = UDim2.new(0, 10, 0, 0); title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(255, 255, 255);
+    title.Text = "Main V17.0"; title.Font = Enum.Font.GothamBold; title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = frame
+    local closeBtn = Instance.new("TextButton"); closeBtn.Size = UDim2.new(0, 25, 0, 25); closeBtn.Position = UDim2.new(1, -30, 0, 8); closeBtn.BackgroundColor3 = Color3.fromRGB(231, 76, 60); closeBtn.Text = "X";
+    closeBtn.Parent = frame; Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 6); closeBtn.MouseButton1Click:Connect(function() screen:Destroy(); inputConn:Disconnect() end)
+    local minBtn = Instance.new("TextButton"); minBtn.Size = UDim2.new(0, 25, 0, 25); minBtn.Position = UDim2.new(1, -60, 0, 8); minBtn.BackgroundColor3 = Color3.fromRGB(241, 196, 15); minBtn.Text = "_";
+    minBtn.Parent = frame; Instance.new("UICorner", minBtn).CornerRadius = UDim.new(0, 6); minBtn.MouseButton1Click:Connect(function() frame.Visible = false; openBtn.Visible = true end);
+    openBtn.MouseButton1Click:Connect(function() frame.Visible = true; openBtn.Visible = false end)
+
+    local function createBtn(text, color, pos, cmd)
+        local btn = Instance.new("TextButton"); btn.Size = UDim2.new(0.9, 0, 0, 30); btn.Position = pos; btn.BackgroundColor3 = color; btn.TextColor3 = Color3.fromRGB(255, 255, 255); btn.Text = text;
+        btn.Font = Enum.Font.GothamBold; btn.TextSize = 14; btn.Parent = frame; Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+        btn.MouseButton1Click:Connect(function() SendCommand(cmd) end)
+        AddHoverEffect(btn, color)
+    end
+
+    createBtn("GRUDAR (Z)", Color3.fromRGB(46, 204, 113), UDim2.new(0.05, 0, 0, 45), ".f")
+    createBtn("PARAR (X)", Color3.fromRGB(231, 76, 60), UDim2.new(0.05, 0, 0, 80), ".s")
+    createBtn("INCLINAR (R)", Color3.fromRGB(52, 152, 219), UDim2.new(0.05, 0, 0, 115), ".r")
+    createBtn("POKE LOOP (E)", Color3.fromRGB(230, 126, 34), UDim2.new(0.05, 0, 0, 150), ".e")
+    createBtn("INVISÍVEL (C)", Color3.fromRGB(142, 68, 173), UDim2.new(0.05, 0, 0, 185), ".i")
+
+    local flingFrame = Instance.new("Frame"); flingFrame.Size = UDim2.new(0.9, 0, 0, 80); flingFrame.Position = UDim2.new(0.05, 0, 0, 225); flingFrame.BackgroundColor3 = Color3.fromRGB(45, 45, 50); flingFrame.Parent = frame;
+    Instance.new("UICorner", flingFrame).CornerRadius = UDim.new(0, 8)
+    local nameBox = Instance.new("TextBox"); nameBox.Size = UDim2.new(1, -10, 0, 30); nameBox.Position = UDim2.new(0, 5, 0, 5); nameBox.BackgroundColor3 = Color3.fromRGB(60, 60, 65); nameBox.TextColor3 = Color3.fromRGB(255, 255, 255);
+    nameBox.PlaceholderText = "Nome do Alvo..."; nameBox.Text = ""; nameBox.Font = Enum.Font.Gotham; nameBox.Parent = flingFrame; Instance.new("UICorner", nameBox).CornerRadius = UDim.new(0, 6)
+    
+    local flingBtn = Instance.new("TextButton"); flingBtn.Size = UDim2.new(1, -10, 0, 30); flingBtn.Position = UDim2.new(0, 5, 0, 40); flingBtn.BackgroundColor3 = Color3.fromRGB(155, 89, 182);
+    flingBtn.TextColor3 = Color3.fromRGB(255, 255, 255); flingBtn.Text = "ATACAR"; flingBtn.Font = Enum.Font.GothamBold; flingBtn.Parent = flingFrame; Instance.new("UICorner", flingBtn).CornerRadius = UDim.new(0, 6)
+    AddHoverEffect(flingBtn, Color3.fromRGB(155, 89, 182))
+
+    local function executeFling()
+        if nameBox.Text ~= "" then SendCommand(".fling " .. nameBox.Text); nameBox.Text = "" end 
+    end
+    flingBtn.MouseButton1Click:Connect(executeFling)
+    nameBox.FocusLost:Connect(function(enterPressed) if enterPressed then executeFling() end end)
+    
+    local listContainer = Instance.new("Frame"); listContainer.Size = UDim2.new(0.9, 0, 0, 95); listContainer.Position = UDim2.new(0.05, 0, 0, 310); listContainer.BackgroundColor3 = Color3.fromRGB(45, 45, 50); listContainer.Parent = frame;
+    Instance.new("UICorner", listContainer).CornerRadius = UDim.new(0, 8)
+    local listFrame = Instance.new("ScrollingFrame"); listFrame.Size = UDim2.new(1, -6, 1, -6); listFrame.Position = UDim2.new(0, 3, 0, 3); listFrame.BackgroundTransparency = 1; listFrame.Parent = listContainer; local listLayout = Instance.new("UIListLayout"); listLayout.Padding = UDim.new(0, 2); listLayout.Parent = listFrame
+    listLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() listFrame.CanvasSize = UDim2.new(0, 0, 0, listLayout.AbsoluteContentSize.Y) end)
+    
+    local function refreshList()
+        for _, c in ipairs(listFrame:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= LocalPlayer then
+                local b = Instance.new("TextButton"); b.Size = UDim2.new(1, 0, 0, 20); b.BackgroundColor3 = Color3.fromRGB(60, 60, 65); b.Text = plr.DisplayName; b.Font = Enum.Font.Gotham;
+                b.TextColor3 = Color3.fromRGB(220, 220, 220); b.TextSize = 12; b.Parent = listFrame; Instance.new("UICorner", b).CornerRadius = UDim.new(0, 4)
+                b.MouseButton1Click:Connect(function() nameBox.Text = plr.Name end) 
+            end
+        end
+    end
+    Players.PlayerAdded:Connect(refreshList); Players.PlayerRemoving:Connect(refreshList); refreshList()
+end
+
+-- ==================================================================
+-- MODO ALT (ESCRAVO) - ORIGINAL RESTORED
+-- ==================================================================
+local function StartAltMode(targetNameInput)
+    local POKE_FORCE = 2; local POKE_SPEED = 20; local OFFSET_DISTANCIA = 4.2; local OFFSET_ALTURA = -1.0
+    local isTilted = false; local isPokingLoop = false; local isInvisible = false
+    local lastValidCFrame = nil; local isFlinging = false; local activeTarget = nil
+    local startFollowOnPlayer
+    local PREDICTION_FACTOR = 0.6 
+    
+    local function aggressiveCleanup()
+        for _, v in pairs(workspace:GetChildren()) do
+            if v.Name == "GhostVisual" or v.Name == "SafePlate" then v:Destroy() end
+        end
+    end
+
+    local function stopAll()
+        ClearAllConnections() 
+        isFlinging = false
+        
+        local myChar = LocalPlayer.Character
+        if myChar then
+            local root = myChar:FindFirstChild("HumanoidRootPart")
+            if root then
+                root.Anchored = false; root.Velocity = Vector3.zero; root.RotVelocity = Vector3.zero
+                for _, v in pairs(root:GetChildren()) do
+                    if v:IsA("AlignPosition") or v:IsA("AlignOrientation") or v:IsA("BodyMover") or v.Name:find("Hub") then v:Destroy() end
+                end
+            end
+            local hum = myChar:FindFirstChild("Humanoid")
+            if hum then hum.PlatformStand = false end
+        end
+        
+        -- [FIX]: Só deleta o chão se NÃO estiver invisível
+        if not isInvisible then aggressiveCleanup() end
+    end
+    
+    local function fullStop()
+        isInvisible = false; stopAll(); activeTarget = nil
+    end
+
+    local function toggleTilt() isTilted = not isTilted end
+    local function togglePoke() isPokingLoop = not isPokingLoop end
+
+    startFollowOnPlayer = function(plr) 
+        if not plr then return end
+        activeTarget = plr 
+        stopAll() 
+        
+        AddConnection("RespawnHandler", plr.CharacterAdded:Connect(function() 
+            task.wait(1); startFollowOnPlayer(plr) 
+        end))
+
+        local myChar = LocalPlayer.Character; if not myChar then return end
+        local myHRP = myChar:WaitForChild("HumanoidRootPart", 5); if not myHRP then return end
+        local targetChar = plr.Character; if not targetChar then return end
+        local targetHRP = targetChar:WaitForChild("HumanoidRootPart", 5); if not targetHRP then return end
+
+        myHRP.CFrame = targetHRP.CFrame * CFrame.new(0, 0, -3)
+        local att0 = Instance.new("Attachment", myHRP); att0.Name = "Att0_Hub"
+        local att1 = Instance.new("Attachment", targetHRP); att1.Name = "Att1_Hub"
+
+        local alignP = Instance.new("AlignPosition", att0); alignP.Attachment0 = att0; alignP.Attachment1 = att1; alignP.RigidityEnabled = true; alignP.Parent = att0
+        local alignO = Instance.new("AlignOrientation", att0); alignO.Attachment0 = att0; alignO.Attachment1 = att1; alignO.RigidityEnabled = true; alignO.Parent = att0
+
+        AddConnection("FollowLoop", RunService.Heartbeat:Connect(function()
+            if isInvisible then stopAll(); return end
+            if not myHRP or not myHRP.Parent then return end
+            if not plr.Character or not plr.Character:FindFirstChild("HumanoidRootPart") then return end
+            
+            local currentTargetHRP = plr.Character.HumanoidRootPart
+            if not att1 or not att1.Parent or att1.Parent ~= currentTargetHRP then
+                att1 = Instance.new("Attachment", currentTargetHRP); alignP.Attachment1 = att1; alignO.Attachment1 = att1
+            end
+
+            local currentAngle = isTilted and -math.rad(45) or -math.pi/2
+            local currentDist = isTilted and 3.5 or OFFSET_DISTANCIA
+            local currentHeight = isTilted and 0.8 or OFFSET_ALTURA
+            local offsetCF = CFrame.new(0, currentHeight, -currentDist) * CFrame.Angles(currentAngle, 0, 0)
+            local baseOrient = (currentTargetHRP.CFrame * offsetCF) - (currentTargetHRP.CFrame * offsetCF).Position
+            local finalPos = (currentTargetHRP.CFrame * offsetCF).Position
+            
+            local extraPush = 0
+            if isPokingLoop then 
+                local wave = (math.sin(os.clock() * POKE_SPEED) + 1) / 2
+                extraPush = wave * POKE_FORCE 
+            end
+            if extraPush > 0 then finalPos = finalPos + (currentTargetHRP.CFrame.LookVector * extraPush) end
+            if att1 then att1.WorldCFrame = CFrame.new(finalPos) * baseOrient end
+        end))
+    end
+
+    -- [[ INVISÍVEL ORIGINAL (V16.9) - COM FIX DE ALTURA ]] --
+    local function toggleInvisible()
+        local char = LocalPlayer.Character; if not char then return end
+        local hrp = char:FindFirstChild("HumanoidRootPart"); if not hrp then return end
+        
+        if not isInvisible then
+            isInvisible = true
+            lastValidCFrame = hrp.CFrame 
+            ClearConnection("FollowLoop") 
+            for _, v in pairs(hrp:GetChildren()) do if v:IsA("AlignPosition") then v:Destroy() end end
+
+            -- Correção: Sobe pra 5005 e chão no 5000 (Não 1000) pra não cair e morrer
+            hrp.CFrame = CFrame.new(0, 5005, 0); task.wait(0.15) 
+            hrp.Velocity = Vector3.new(0,0,0); hrp.Anchored = true
+            
+            local plate = Instance.new("Part", workspace); plate.Name = "SafePlate"; plate.Size = Vector3.new(20, 2, 20); 
+            plate.Position = Vector3.new(0, 5000, 0); -- Altura sincronizada com o player
+            plate.Anchored = true; plate.Transparency = 1
+        else
+            isInvisible = false
+            aggressiveCleanup() 
+            hrp.Anchored = false
+            hrp.Velocity = Vector3.new(0,0,0)
+            
+            local returned = false
+            if activeTarget and activeTarget.Character and activeTarget.Character:FindFirstChild("HumanoidRootPart") then
+                char:SetPrimaryPartCFrame(activeTarget.Character.HumanoidRootPart.CFrame * CFrame.new(0, 0, 4))
+                returned = true
+            end
+            if not returned and lastValidCFrame then char:SetPrimaryPartCFrame(lastValidCFrame) end
+            if activeTarget then
+                task.delay(0.1, function()
+                    if not isInvisible and activeTarget then startFollowOnPlayer(activeTarget) end
+                end)
+            end
+        end
+    end
+    
+    local function startFling(target)
+        stopAll()
+        local targetChar = target.Character
+        local targetHRP = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+        local myChar = LocalPlayer.Character
+        local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
+        local myHum = myChar and myChar:FindFirstChild("Humanoid")
+        
+        if not targetHRP or not myHRP then return end
+        isFlinging = true
+        if myHum then myHum.PlatformStand = true end
+        local startTime = tick()
+        
+        AddConnection("FlingLoop", RunService.Heartbeat:Connect(function()
+            if not isFlinging or not targetHRP.Parent or tick() - startTime > 2.5 then 
+                stopAll()
+                local main = Players:FindFirstChild(targetNameInput)
+                if main then startFollowOnPlayer(main) end
+                return 
+            end
+            for _, part in pairs(myChar:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide = false end end
+            local predPos = targetHRP.Position + (targetHRP.Velocity * PREDICTION_FACTOR)
+            myHRP.CFrame = CFrame.new(predPos)
+            myHRP.AssemblyAngularVelocity = Vector3.new(0, 30000, 0)
+            myHRP.AssemblyLinearVelocity = Vector3.zero
+            myHRP.RotVelocity = Vector3.new(0, 30000, 0) 
+        end))
+    end
+    
+    local function ProcessCommand(cmd)
+        local args = string.split(cmd, " ")
+        local commandKey = args[1]
+        
+        if commandKey == ".fling" then
+            for _, p in pairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer and args[2] and (string.sub(string.lower(p.Name), 1, #args[2]) == string.lower(args[2]) or string.sub(string.lower(p.DisplayName), 1, #args[2]) == string.lower(args[2])) then 
+                    startFling(p); return 
+                end
+            end
+        end
+        if commandKey == ".i" then toggleInvisible(); return end
+        if isInvisible then toggleInvisible(); task.wait(0.2) end
+        
+        if commandKey == ".r" then toggleTilt()
+        elseif commandKey == ".e" then togglePoke()
+        elseif commandKey == ".s" then fullStop() 
+        elseif commandKey == ".f" then
+            local main = Players:FindFirstChild(targetNameInput); if main then startFollowOnPlayer(main) end
+        end
+    end
+    
+    -- [[ CORREÇÃO DE RESPAWN DO LOCALPLAYER ]] --
+    LocalPlayer.CharacterAdded:Connect(function(newChar)
+        task.wait(1) -- Espera o personagem carregar
+        local hrp = newChar:WaitForChild("HumanoidRootPart", 10)
+        -- Se renasceu e tinha alvo, volta pra ele (a menos que esteja invis)
+        if hrp and activeTarget and not isInvisible then
+            stopAll() -- Limpa qualquer sujeira
+            startFollowOnPlayer(activeTarget) -- Reconecta automaticamente no mestre
+        end
+    end)
+
+    local lastCmd = ""
+    task.spawn(function()
+        while task.wait() do -- Loop Rápido
+            pcall(function() 
+                if isfile(FILE_NAME) then
+                    local content = readfile(FILE_NAME)
+                    if content ~= "" and content ~= lastCmd then 
+                        lastCmd = content; ProcessCommand(content) 
+                    end
+                end
+            end)
+        end
+    end)
+    
+    UserInputService.InputBegan:Connect(function(input, gpe) 
+        if gpe then return end
+        if (input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.R) and isInvisible then toggleInvisible(); task.wait(0.1) end
+        if input.KeyCode == Enum.KeyCode.E then togglePoke() end
+        if input.KeyCode == Enum.KeyCode.R then toggleTilt() end 
+    end)
+
+    -- GUI ALT
+    local screen = Instance.new("ScreenGui"); screen.Name = "AltGuiHubV17_Final"; screen.ResetOnSpawn = false; screen.Parent = LocalPlayer:WaitForChild("PlayerGui")
+    local frame = Instance.new("Frame"); frame.Size = UDim2.new(0, 240, 0, 420); frame.Position = UDim2.new(0, 20, 0.5, -170); frame.BackgroundColor3 = Color3.fromRGB(35, 35, 40); frame.Active = true;
+    frame.Draggable = true; frame.Parent = screen; Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 12); Instance.new("UIStroke", frame).Color = Color3.fromRGB(60, 60, 65)
+    local title = Instance.new("TextLabel"); title.Size = UDim2.new(1, -80, 0, 40); title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(255, 255, 255); title.Text = "Alt V17 Final"; title.Font = Enum.Font.GothamBold; title.TextSize = 13; title.Parent = frame
+    local destroyBtn = Instance.new("TextButton"); destroyBtn.Size = UDim2.new(0, 30, 0, 30); destroyBtn.Position = UDim2.new(1, -35, 0, 5); destroyBtn.BackgroundColor3 = Color3.fromRGB(231, 76, 60); destroyBtn.Text = "X"; destroyBtn.Parent = frame; Instance.new("UICorner", destroyBtn).CornerRadius = UDim.new(0, 6); destroyBtn.MouseButton1Click:Connect(function() fullStop(); screen:Destroy() end)
+    local minBtn = Instance.new("TextButton"); minBtn.Size = UDim2.new(0, 30, 0, 30); minBtn.Position = UDim2.new(1, -70, 0, 5); minBtn.BackgroundColor3 = Color3.fromRGB(241, 196, 15); minBtn.Text = "_"; minBtn.Parent = frame; Instance.new("UICorner", minBtn).CornerRadius = UDim.new(0, 6)
+    local openBtn = Instance.new("TextButton"); openBtn.Size = UDim2.new(0, 80, 0, 30); openBtn.Position = UDim2.new(0, 10, 0.5, 0); openBtn.BackgroundColor3 = Color3.fromRGB(46, 204, 113); openBtn.Text = "Abrir"; openBtn.Visible = false; openBtn.Parent = screen; Instance.new("UICorner", openBtn).CornerRadius = UDim.new(0, 8)
+    minBtn.MouseButton1Click:Connect(function() frame.Visible = false; openBtn.Visible = true end); openBtn.MouseButton1Click:Connect(function() frame.Visible = true; openBtn.Visible = false end)
+    
+    local listContainer = Instance.new("Frame"); listContainer.Size = UDim2.new(1, -20, 1, -150); listContainer.Position = UDim2.new(0, 10, 0, 50); listContainer.BackgroundColor3 = Color3.fromRGB(45, 45, 50); listContainer.Parent = frame; Instance.new("UICorner", listContainer).CornerRadius = UDim.new(0, 8)
+    local listFrame = Instance.new("ScrollingFrame"); listFrame.Size = UDim2.new(1, -10, 1, -10); listFrame.Position = UDim2.new(0, 5, 0, 5); listFrame.BackgroundTransparency = 1; listFrame.Parent = listContainer; local listLayout = Instance.new("UIListLayout"); listLayout.Padding = UDim.new(0, 4); listLayout.Parent = listFrame
+    local statusLabel = Instance.new("TextLabel"); statusLabel.Size = UDim2.new(1, 0, 0, 20); statusLabel.Position = UDim2.new(0, 0, 1, -90); statusLabel.BackgroundTransparency = 1; statusLabel.TextColor3 = Color3.fromRGB(150, 150, 150); statusLabel.Text = "Alvo: Nenhum"; statusLabel.Font = Enum.Font.Gotham; statusLabel.TextSize = 12; statusLabel.Parent = frame
+    local followBtn = Instance.new("TextButton"); followBtn.Size = UDim2.new(0.45, 0, 0, 30); followBtn.Position = UDim2.new(0.03, 0, 1, -50); followBtn.BackgroundColor3 = Color3.fromRGB(46, 204, 113); followBtn.Text = "Seguir"; followBtn.Parent = frame; Instance.new("UICorner", followBtn).CornerRadius = UDim.new(0, 8); followBtn.MouseButton1Click:Connect(function() if activeTarget then startFollowOnPlayer(activeTarget) end end)
+    local stopBtn = Instance.new("TextButton"); stopBtn.Size = UDim2.new(0.45, 0, 0, 30); stopBtn.Position = UDim2.new(0.52, 0, 1, -50); stopBtn.BackgroundColor3 = Color3.fromRGB(231, 76, 60); stopBtn.Text = "Parar"; stopBtn.Parent = frame; Instance.new("UICorner", stopBtn).CornerRadius = UDim.new(0, 8); stopBtn.MouseButton1Click:Connect(fullStop)
+    AddHoverEffect(followBtn, Color3.fromRGB(46, 204, 113)); AddHoverEffect(stopBtn, Color3.fromRGB(231, 76, 60))
+
+    local function refreshList()
+        for _, c in ipairs(listFrame:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= LocalPlayer then
+                local b = Instance.new("TextButton"); b.Size = UDim2.new(1, 0, 0, 28); b.BackgroundColor3 = Color3.fromRGB(60, 60, 65); b.Text = plr.DisplayName .. " (@" .. plr.Name .. ")"; b.Font = Enum.Font.Gotham; b.TextColor3 = Color3.fromRGB(220, 220, 220); b.TextSize = 12; b.Parent = listFrame; Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+                b.MouseButton1Click:Connect(function() activeTarget = plr; statusLabel.Text = "Alvo: " .. plr.DisplayName end)
+            end
+        end
+    end
+    Players.PlayerAdded:Connect(refreshList); Players.PlayerRemoving:Connect(refreshList); refreshList()
+end
+
+-- ==================================================================
+-- LOADER INICIAL
+-- ==================================================================
+local loaderScreen = Instance.new("ScreenGui"); loaderScreen.Name = "LoaderUniversalV17_Final"; loaderScreen.ResetOnSpawn = false; loaderScreen.Parent = LocalPlayer:WaitForChild("PlayerGui")
+local mainFrame = Instance.new("Frame"); mainFrame.Size = UDim2.new(0, 300, 0, 200); mainFrame.Position = UDim2.new(0.5, -150, 0.5, -100); mainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 20); mainFrame.Parent = loaderScreen; Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 12)
+local title = Instance.new("TextLabel"); title.Size = UDim2.new(1, 0, 0, 40); title.Text = "ESCOLHA SEU MODO V17"; title.TextColor3 = Color3.fromRGB(255, 255, 255); title.BackgroundTransparency = 1; title.Font = Enum.Font.GothamBold; title.TextSize = 18; title.Parent = mainFrame
+local btnMain = Instance.new("TextButton"); btnMain.Size = UDim2.new(0.8, 0, 0, 50); btnMain.Position = UDim2.new(0.1, 0, 0.3, 0); btnMain.Text = "SOU MAIN (CONTROLADOR)"; btnMain.BackgroundColor3 = Color3.fromRGB(52, 152, 219); btnMain.TextColor3 = Color3.fromRGB(255, 255, 255); btnMain.Font = Enum.Font.GothamBold; btnMain.Parent = mainFrame; Instance.new("UICorner", btnMain).CornerRadius = UDim.new(0, 10)
+local btnAlt = Instance.new("TextButton"); btnAlt.Size = UDim2.new(0.8, 0, 0, 50); btnAlt.Position = UDim2.new(0.1, 0, 0.6, 0); btnAlt.Text = "SOU ALT (ESCRAVO)"; btnAlt.BackgroundColor3 = Color3.fromRGB(231, 76, 60); btnAlt.TextColor3 = Color3.fromRGB(255, 255, 255); btnAlt.Font = Enum.Font.GothamBold; btnAlt.Parent = mainFrame; Instance.new("UICorner", btnAlt).CornerRadius = UDim.new(0, 8)
+AddHoverEffect(btnMain, Color3.fromRGB(52, 152, 219)); AddHoverEffect(btnAlt, Color3.fromRGB(231, 76, 60))
+
+local inputFrame = Instance.new("Frame"); inputFrame.Size = UDim2.new(0, 300, 0, 200); inputFrame.Position = UDim2.new(0.5, -150, 0.5, -100); inputFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 20); inputFrame.Visible = false; inputFrame.Parent = loaderScreen; Instance.new("UICorner", inputFrame).CornerRadius = UDim.new(0, 12)
+local inputBox = Instance.new("TextBox"); inputBox.Size = UDim2.new(0.8, 0, 0, 40); inputBox.Position = UDim2.new(0.1, 0, 0.4, 0); inputBox.BackgroundColor3 = Color3.fromRGB(50, 50, 50); inputBox.TextColor3 = Color3.fromRGB(255, 255, 255); inputBox.PlaceholderText = "Ex: UserMain"; inputBox.Text = ""; inputBox.Font = Enum.Font.Gotham; inputBox.Parent = inputFrame; Instance.new("UICorner", inputBox).CornerRadius = UDim.new(0, 6)
+local confirmBtn = Instance.new("TextButton"); confirmBtn.Size = UDim2.new(0.5, 0, 0, 40); confirmBtn.Position = UDim2.new(0.25, 0, 0.7, 0); confirmBtn.Text = "CONFIRMAR"; confirmBtn.BackgroundColor3 = Color3.fromRGB(46, 204, 113); confirmBtn.TextColor3 = Color3.fromRGB(255, 255, 255); confirmBtn.Font = Enum.Font.GothamBold; confirmBtn.Parent = inputFrame; Instance.new("UICorner", confirmBtn).CornerRadius = UDim.new(0, 6)
+AddHoverEffect(confirmBtn, Color3.fromRGB(46, 204, 113))
+
+btnMain.MouseButton1Click:Connect(function() loaderScreen:Destroy(); StartMainMode() end)
+btnAlt.MouseButton1Click:Connect(function() mainFrame.Visible = false; inputFrame.Visible = true end)
+confirmBtn.MouseButton1Click:Connect(function() if inputBox.Text ~= "" then loaderScreen:Destroy(); StartAltMode(inputBox.Text) end end)
